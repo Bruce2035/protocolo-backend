@@ -29,6 +29,8 @@ namespace Protocolo.Api.Shared.Persistence.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("pk_document_types", x => x.id);
+                    table.CheckConstraint("ck_document_types_day_count_mode", "day_count_mode IN ('BusinessDays', 'CalendarDays')");
+                    table.CheckConstraint("ck_document_types_lead_time_days", "lead_time_days >= 0");
                 });
 
             migrationBuilder.CreateTable(
@@ -241,6 +243,9 @@ namespace Protocolo.Api.Shared.Persistence.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("pk_document_requests", x => x.id);
+                    table.CheckConstraint("ck_document_requests_copy_count", "copy_count > 0");
+                    table.CheckConstraint("ck_document_requests_mode", "mode IN ('Full', 'PrintOnly')");
+                    table.CheckConstraint("ck_document_requests_status", "status IN ('Pending', 'InReview', 'Reviewed', 'InVerification', 'Verified', 'AwaitingResubmission', 'InRelease', 'Released', 'InFormatting', 'Formatted', 'AwaitingPublication', 'Published', 'Printed')");
                     table.ForeignKey(
                         name: "fk_document_requests_document_requests_source_request_id",
                         column: x => x.source_request_id,
@@ -328,6 +333,9 @@ namespace Protocolo.Api.Shared.Persistence.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("pk_file_versions", x => x.id);
+                    table.CheckConstraint("ck_file_versions_number", "number >= 1");
+                    table.CheckConstraint("ck_file_versions_size_in_bytes", "size_in_bytes >= 0");
+                    table.CheckConstraint("ck_file_versions_type", "type IN ('Original', 'Reviewed', 'Verified', 'Final', 'Formatted', 'Resubmission')");
                     table.ForeignKey(
                         name: "fk_file_versions_document_requests_document_request_id",
                         column: x => x.document_request_id,
@@ -358,6 +366,8 @@ namespace Protocolo.Api.Shared.Persistence.Migrations
                 constraints: table =>
                 {
                     table.PrimaryKey("pk_status_changes", x => x.id);
+                    table.CheckConstraint("ck_status_changes_new_status", "new_status IN ('Pending', 'InReview', 'Reviewed', 'InVerification', 'Verified', 'AwaitingResubmission', 'InRelease', 'Released', 'InFormatting', 'Formatted', 'AwaitingPublication', 'Published', 'Printed')");
+                    table.CheckConstraint("ck_status_changes_previous_status", "previous_status IN ('Pending', 'InReview', 'Reviewed', 'InVerification', 'Verified', 'AwaitingResubmission', 'InRelease', 'Released', 'InFormatting', 'Formatted', 'AwaitingPublication', 'Published', 'Printed')");
                     table.ForeignKey(
                         name: "fk_status_changes_document_requests_document_request_id",
                         column: x => x.document_request_id,

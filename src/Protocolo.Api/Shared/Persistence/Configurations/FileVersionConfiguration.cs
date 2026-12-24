@@ -18,5 +18,9 @@ public sealed class FileVersionConfiguration : IEntityTypeConfiguration<FileVers
         builder.HasIndex(x => new { x.DocumentRequestId, x.Number }).IsUnique();
         builder.HasOne<DocumentRequest>().WithMany().HasForeignKey(x => x.DocumentRequestId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<User>().WithMany().HasForeignKey(x => x.UploadedById).OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasEnumCheck<FileVersionType>("file_versions", "type");
+        builder.HasCheck("ck_file_versions_number", "number >= 1");
+        builder.HasCheck("ck_file_versions_size_in_bytes", "size_in_bytes >= 0");
     }
 }

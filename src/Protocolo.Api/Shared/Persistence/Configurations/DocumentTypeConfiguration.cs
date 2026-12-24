@@ -12,5 +12,8 @@ public sealed class DocumentTypeConfiguration : IEntityTypeConfiguration<Documen
         builder.Property(x => x.Description).HasMaxLength(500);
         builder.Property(x => x.DayCountMode).HasConversion<string>().HasMaxLength(30);
         builder.HasIndex(x => x.Name).IsUnique();
+
+        builder.HasEnumCheck<DayCountMode>("document_types", "day_count_mode");
+        builder.HasCheck("ck_document_types_lead_time_days", "lead_time_days >= 0");
     }
 }

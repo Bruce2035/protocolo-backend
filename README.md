@@ -44,7 +44,13 @@ dotnet user-secrets set "Cors:FrontendOrigin" "http://localhost:5173" --project 
 dotnet test Protocolo.slnx
 ```
 
-Os testes não precisam de banco.
+Sem banco, os testes de restrições do banco aparecem como ignorados e os demais rodam. Para
+incluí-los, suba o Postgres local e defina `PROTOCOLO_TEST_DATABASE`; eles criam um banco
+temporário, aplicam as migrations e o apagam no fim:
+
+```bash
+PROTOCOLO_TEST_DATABASE="Host=localhost;Port=5432;Database=protocolo;Username=protocolo;Password=<SENHA>" dotnet test Protocolo.slnx
+```
 
 ## Estrutura e regras de dependência
 
@@ -95,7 +101,7 @@ docker compose up -d --wait
 
 Sobe um `postgres:17-alpine` com banco e usuário `protocolo`. Senha e porta podem ser
 trocadas pelas variáveis `POSTGRES_PASSWORD` (padrão `protocolo_dev`) e `POSTGRES_PORT`
-(padrão `5432`). É só para desenvolvimento. `docker compose down -v` apaga os dados.
+(padrão `5432`). A porta só é publicada em `127.0.0.1`. É só para desenvolvimento. `docker compose down -v` apaga os dados.
 
 ## Connection string
 
@@ -159,7 +165,7 @@ Em variáveis de ambiente, troque `:` por `__`. O token JWT precisa trazer as cl
 `.github/workflows/ci.yml` roda em pull requests e em push na `master`:
 
 1. restore e build, com avisos tratados como erro;
-2. testes;
+2. testes, incluindo os de restrições do banco (no CI eles não são ignorados);
 3. `has-pending-model-changes`;
 4. `database update` em um Postgres vazio (service container, com senha descartável).
 

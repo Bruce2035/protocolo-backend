@@ -45,6 +45,9 @@ jobs:
         run: dotnet build Protocolo.slnx --configuration Release --no-restore -warnaserror
 
       - name: Test
+        env:
+          # Enables the database tests, which create and drop their own database.
+          PROTOCOLO_TEST_DATABASE: Host=localhost;Port=5432;Database=protocolo;Username=protocolo;Password=ci_only_password
         run: dotnet test Protocolo.slnx --configuration Release --no-build
 
       - name: Check for model changes without a migration

@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Protocolo.Api.Modules.Access.Domain;
 using Protocolo.Api.Modules.Requests.Domain;
 using Protocolo.Api.Modules.Workflow.Domain;
+using Protocolo.Api.Shared.Domain;
 
 namespace Protocolo.Api.Shared.Persistence.Configurations;
 
@@ -17,5 +18,8 @@ public sealed class StatusChangeConfiguration : IEntityTypeConfiguration<StatusC
         builder.HasIndex(x => new { x.NewStatus, x.OccurredAt });
         builder.HasOne<DocumentRequest>().WithMany().HasForeignKey(x => x.DocumentRequestId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasEnumCheck<RequestStatus>("status_changes", "previous_status");
+        builder.HasEnumCheck<RequestStatus>("status_changes", "new_status");
     }
 }

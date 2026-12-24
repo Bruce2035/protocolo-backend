@@ -39,5 +39,9 @@ public sealed class DocumentRequestConfiguration : IEntityTypeConfiguration<Docu
         builder.HasOne<User>().WithMany().HasForeignKey(x => x.ReviewerId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<User>().WithMany().HasForeignKey(x => x.FormatterId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<DocumentRequest>().WithMany().HasForeignKey(x => x.SourceRequestId).OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasEnumCheck<SubmissionMode>("document_requests", "mode");
+        builder.HasEnumCheck<RequestStatus>("document_requests", "status");
+        builder.HasCheck("ck_document_requests_copy_count", "copy_count > 0");
     }
 }

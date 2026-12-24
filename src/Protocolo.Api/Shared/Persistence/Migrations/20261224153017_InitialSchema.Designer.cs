@@ -12,7 +12,7 @@ using Protocolo.Api.Shared.Persistence;
 namespace Protocolo.Api.Shared.Persistence.Migrations
 {
     [DbContext(typeof(ProtocoloDbContext))]
-    [Migration("20261224150936_InitialSchema")]
+    [Migration("20261224153017_InitialSchema")]
     partial class InitialSchema
     {
         /// <inheritdoc />
@@ -247,7 +247,12 @@ namespace Protocolo.Api.Shared.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_document_types_name");
 
-                    b.ToTable("document_types", (string)null);
+                    b.ToTable("document_types", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_document_types_day_count_mode", "day_count_mode IN ('BusinessDays', 'CalendarDays')");
+
+                            t.HasCheckConstraint("ck_document_types_lead_time_days", "lead_time_days >= 0");
+                        });
                 });
 
             modelBuilder.Entity("Protocolo.Api.Modules.Catalog.Domain.Grade", b =>
@@ -604,7 +609,14 @@ namespace Protocolo.Api.Shared.Persistence.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_file_versions_document_request_id_number");
 
-                    b.ToTable("file_versions", (string)null);
+                    b.ToTable("file_versions", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_file_versions_number", "number >= 1");
+
+                            t.HasCheckConstraint("ck_file_versions_size_in_bytes", "size_in_bytes >= 0");
+
+                            t.HasCheckConstraint("ck_file_versions_type", "type IN ('Original', 'Reviewed', 'Verified', 'Final', 'Formatted', 'Resubmission')");
+                        });
                 });
 
             modelBuilder.Entity("Protocolo.Api.Modules.Requests.Domain.DocumentRequest", b =>
@@ -788,7 +800,14 @@ namespace Protocolo.Api.Shared.Persistence.Migrations
                     b.HasIndex("Status", "UnitId")
                         .HasDatabaseName("ix_document_requests_status_unit_id");
 
-                    b.ToTable("document_requests", (string)null);
+                    b.ToTable("document_requests", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_document_requests_copy_count", "copy_count > 0");
+
+                            t.HasCheckConstraint("ck_document_requests_mode", "mode IN ('Full', 'PrintOnly')");
+
+                            t.HasCheckConstraint("ck_document_requests_status", "status IN ('Pending', 'InReview', 'Reviewed', 'InVerification', 'Verified', 'AwaitingResubmission', 'InRelease', 'Released', 'InFormatting', 'Formatted', 'AwaitingPublication', 'Published', 'Printed')");
+                        });
                 });
 
             modelBuilder.Entity("Protocolo.Api.Modules.Workflow.Domain.StatusChange", b =>
@@ -840,7 +859,12 @@ namespace Protocolo.Api.Shared.Persistence.Migrations
                     b.HasIndex("NewStatus", "OccurredAt")
                         .HasDatabaseName("ix_status_changes_new_status_occurred_at");
 
-                    b.ToTable("status_changes", (string)null);
+                    b.ToTable("status_changes", null, t =>
+                        {
+                            t.HasCheckConstraint("ck_status_changes_new_status", "new_status IN ('Pending', 'InReview', 'Reviewed', 'InVerification', 'Verified', 'AwaitingResubmission', 'InRelease', 'Released', 'InFormatting', 'Formatted', 'AwaitingPublication', 'Published', 'Printed')");
+
+                            t.HasCheckConstraint("ck_status_changes_previous_status", "previous_status IN ('Pending', 'InReview', 'Reviewed', 'InVerification', 'Verified', 'AwaitingResubmission', 'InRelease', 'Released', 'InFormatting', 'Formatted', 'AwaitingPublication', 'Published', 'Printed')");
+                        });
                 });
 
             modelBuilder.Entity("Protocolo.Api.Modules.Access.Domain.UserRole", b =>

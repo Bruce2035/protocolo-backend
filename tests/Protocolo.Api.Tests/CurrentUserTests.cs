@@ -16,7 +16,6 @@ namespace Protocolo.Api.Tests;
 
 public sealed class CurrentUserTests
 {
-    private const string Issuer = "https://sso.protocolo.invalid";
     private const string Path = "/api/access/me";
 
     [Fact]
@@ -97,17 +96,55 @@ public sealed class CurrentUserTests
         Assert.Equal("Usuário não identificado", problem?.Title);
     }
 
+    [Theory]
+    [InlineData(TokenDefect.WrongIssuer)]
+    [InlineData(TokenDefect.WrongAudience)]
+    [InlineData(TokenDefect.Expired)]
+    [InlineData(TokenDefect.WrongSigningKey)]
+    public async Task Me_WithInvalidToken_ReturnsUnauthorized(TokenDefect defect)
+    {
+        using var rsa = RSA.Create(2048);
+        using var otherRsa = RSA.Create(2048);
+        await using var factory = new ApiFactory("Production", mockEnabled: false);
+        using var client = CreateTokenClient(
+            factory,
+            new RsaSecurityKey(rsa),
+            new Dictionary<string, object>
+            {
+                ["name"] = "Token User",
+                ["email"] = "token.user@protocolo.invalid",
+                ["role"] = "Analyst",
+            },
+            defect,
+            new RsaSecurityKey(otherRsa));
+
+        var response = await client.GetAsync(Path);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    public enum TokenDefect
+    {
+        None,
+        WrongIssuer,
+        WrongAudience,
+        Expired,
+        WrongSigningKey,
+    }
+
     // Signs a token with a local key, replacing the discovery call to the SSO.
     private static HttpClient CreateTokenClient(
         WebApplicationFactory<Program> factory,
         SecurityKey key,
-        Dictionary<string, object> claims)
+        Dictionary<string, object> claims,
+        TokenDefect defect = TokenDefect.None,
+        SecurityKey? otherKey = null)
     {
         var client = factory
             .WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
                 services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
                 {
-                    var configuration = new OpenIdConnectConfiguration { Issuer = Issuer };
+                    var configuration = new OpenIdConnectConfiguration { Issuer = ApiFactory.Authority };
                     configuration.SigningKeys.Add(key);
                     options.Configuration = configuration;
                     options.ConfigurationManager =
@@ -116,13 +153,19 @@ public sealed class CurrentUserTests
                 })))
             .CreateClient();
 
+        // Expired well beyond the default clock skew of five minutes.
+        var expires = DateTime.UtcNow.AddMinutes(defect == TokenDefect.Expired ? -30 : 5);
         var token = new JsonWebTokenHandler().CreateToken(new SecurityTokenDescriptor
         {
-            Issuer = Issuer,
-            Audience = "protocolo-api",
+            Issuer = defect == TokenDefect.WrongIssuer ? "https://other.protocolo.invalid" : ApiFactory.Authority,
+            Audience = defect == TokenDefect.WrongAudience ? "other-api" : ApiFactory.Audience,
             Claims = claims,
-            Expires = DateTime.UtcNow.AddMinutes(5),
-            SigningCredentials = new SigningCredentials(key, SecurityAlgorithms.RsaSha256),
+            IssuedAt = expires.AddMinutes(-10),
+            NotBefore = expires.AddMinutes(-10),
+            Expires = expires,
+            SigningCredentials = new SigningCredentials(
+                defect == TokenDefect.WrongSigningKey ? otherKey : key,
+                SecurityAlgorithms.RsaSha256),
         });
         client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
