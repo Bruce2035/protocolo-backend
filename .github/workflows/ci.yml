@@ -1,0 +1,106 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build, test and migrations
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: protocolo
+          POSTGRES_USER: protocolo
+          # Disposable password of a database that only exists during this job.
+          POSTGRES_PASSWORD: ci_only_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U protocolo -d protocolo"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: |
+          dotnet tool restore
+          dotnet restore Protocolo.slnx
+
+      - name: Build
+        run: dotnet build Protocolo.slnx --configuration Release --no-restore -warnaserror
+
+      - name: Test
+        env:
+          # Enables the database tests, which create and drop their own database.
+          PROTOCOLO_TEST_DATABASE: Host=localhost;Port=5432;Database=protocolo;Username=protocolo;Password=ci_only_password
+        run: dotnet test Protocolo.slnx --configuration Release --no-build
+
+      - name: Check for model changes without a migration
+        run: >-
+          dotnet ef migrations has-pending-model-changes
+          --project src/Protocolo.Api --configuration Release --no-build
+
+      - name: Apply migrations to an empty database
+        env:
+          ConnectionStrings__Protocolo: Host=localhost;Port=5432;Database=protocolo;Username=protocolo;Password=ci_only_password
+        run: >-
+          dotnet ef database update
+          --project src/Protocolo.Api --configuration Release --no-build
+
+  # ---------------------------------------------------------------------------
+  # Production deploy: disabled until the production environment exists.
+  # Design: a merge into master publishes to production, after CI passes.
+  #
+  # TODO before enabling:
+  #   - Azure destination (service type and resource names).
+  #   - Names of the GitHub secrets (Azure login and database connection string).
+  #   - How to apply the migration in production (e.g. a migration bundle run from
+  #     a host that can reach the database, or an idempotent SQL script reviewed
+  #     before execution). The API never applies migrations on startup.
+  #   - Whether the deploy requires manual approval (GitHub environment).
+  # ---------------------------------------------------------------------------
+  #
+  # deploy:
+  #   name: Deploy to production
+  #   needs: build-and-test
+  #   if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+  #   runs-on: ubuntu-latest
+  #   concurrency: production
+  #
+  #   steps:
+  #     - uses: actions/checkout@v5
+  #
+  #     - uses: actions/setup-dotnet@v5
+  #       with:
+  #         global-json-file: global.json
+  #
+  #     - name: Publish build
+  #       run: dotnet publish src/Protocolo.Api --configuration Release --output publish
+  #
+  #     - name: Apply migrations
+  #       env:
+  #         ConnectionStrings__Protocolo: ${{ secrets.TODO_CONNECTION_STRING_SECRET }}
+  #       run: |
+  #         # TODO: confirm how the migration is applied in production.
+  #         dotnet tool restore
+  #         dotnet ef database update --project src/Protocolo.Api --configuration Release
+  #
+  #     - name: Publish API
+  #       run: |
+  #         # TODO: sign in to Azure and send the "publish" folder to the destination.
+  #         exit 1
